@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>بازارک | BAZARAK</title>
+  <style>
+    * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; margin: 0; padding: 0; }
+    body { background: #f4f6f8; color: #222; max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: 80px; }
+    header { background: #009688; color: #fff; padding: 14px 16px; text-align: center; font-size: 20px; font-weight: bold; }
+    .status { text-align: center; font-size: 12px; padding: 6px; background: #e0f2f1; color: #004d40; }
+    .controls, .form-box { background: #fff; padding: 12px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.06); margin-bottom: 10px; }
+    select, input, button { padding: 10px 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; outline: none; width: 100%; }
+    .search-row { display: flex; gap: 8px; }
+    .search-row input { flex: 1; }
+    .search-row button { width: auto; background: #ff9800; color: #fff; border: none; font-weight: bold; cursor: pointer; }
+    .categories { display: flex; gap: 8px; overflow-x: auto; padding: 8px 12px; }
+    .cat { background: #fff; border: 1px solid #ddd; border-radius: 20px; padding: 6px 14px; white-space: nowrap; font-size: 13px; cursor: pointer; }
+    .cat.active { background: #009688; color: #fff; border-color: #009688; }
+    .ads { padding: 0 12px; display: flex; flex-direction: column; gap: 12px; }
+    .card { background: #fff; border-radius: 10px; padding: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+    .card h3 { font-size: 16px; margin-bottom: 6px; }
+    .price { color: #00796b; font-weight: bold; font-size: 15px; margin-bottom: 4px; }
+    .meta { font-size: 12px; color: #666; margin-bottom: 8px; }
+    .card-actions { display: flex; gap: 8px; }
+    .btn-fav { background: #f5f5f5; color: #333; border: 1px solid #ddd; padding: 6px 10px; font-size: 12px; cursor: pointer; width: auto; }
+    .btn-fav.saved { background: #ffebee; color: #d32f2f; border-color: #ef9a9a; }
+    .btn-del { background: #fff; color: #d32f2f; border: 1px solid #ef9a9a; padding: 6px 10px; font-size: 12px; cursor: pointer; width: auto; margin-right: auto; }
+    .btn-primary { background: #009688; color: #fff; border: none; font-weight: bold; cursor: pointer; }
+    .btn-toggle { background: #ff9800; color: #fff; border: none; font-weight: bold; cursor: pointer; margin: 0 12px 10px; width: calc(100% - 24px); }
+    .form-box { display: none; margin: 0 12px 12px; border-radius: 10px; }
+    .form-box.open { display: flex; }
+  </style>
+</head>
+<body>
+
+  <header>بازارک | BAZARAK</header>
+  <div class="status" id="syncStatus">در حال همگام‌سازی...</div>
+
+  <div class="controls">
+    <select id="city" onchange="renderAds()">
+      <option value="همه">همه ولایت‌های افغانستان</option>
+      <option value="بدخشان">بدخشان</option>
+      <option value="بادغیس">بادغیس</option>
+      <option value="بغلان">بغلان</option>
+      <option value="بلخ">بلخ</option>
+      <option value="بامیان">بامیان</option>
+      <option value="دایکندی">دایکندی</option>
+      <option value="فراه">فراه</option>
+      <option value="فاریاب">فاریاب</option>
+      <option value="غزنی">غزنی</option>
+      <option value="غور">غور</option>
+      <option value="هلمند">هلمند</option>
+      <option value="هرات">هرات</option>
+      <option value="جوزجان">جوزجان</option>
+      <option value="کابل">کابل</option>
+      <option value="قندهار">قندهار</option>
+      <option value="کاپیسا">کاپیسا</option>
+      <option value="خوست">خوست</option>
+      <option value="کنر">کنر</option>
+      <option value="کندز">کندز</option>
+      <option value="لغمان">لغمان</option>
+      <option value="لوگر">لوگر</option>
+      <option value="ننگرهار">ننگرهار</option>
+      <option value="نیمروز">نیمروز</option>
+      <option value="نورستان">نورستان</option>
+      <option value="ارزگان">ارزگان</option>
+      <option value="پکتیا">پکتیا</option>
+      <option value="پکتیکا">پکتیکا</option>
+      <option value="پنجشیر">پنجشیر</option>
+      <option value="پروان">پروان</option>
+      <option value="سمنگان">سمنگان</option>
+      <option value="سرپل">سرپل</option>
+      <option value="تخار">تخار</option>
+      <option value="میدان وردک">میدان وردک</option>
+      <option value="زابل">زابل</option>
+    </select>
+
+    <div class="search-row">
+      <input type="text" id="searchInput" placeholder="جستجوی کالا" oninput="renderAds()">
+      <button onclick="renderAds()">جست‌وجو</button>
+    </div>
+  </div>
+
+  <button class="btn-toggle" onclick="toggleForm()">+ ثبت آگهی جدید</button>
+
+  <div class="form-box" id="adForm">
+    <input type="text" id="titleInput" placeholder="عنوان کالا (مثلاً: آیفون ۱۳ تمیز)">
+    <input type="number" id="priceInput" placeholder="قیمت به افغانی (AFN)">
+    <select id="areaInput">
+      <option value="بدخشان">بدخشان</option>
+      <option value="بادغیس">بادغیس</option>
+      <option value="بغلان">بغلان</option>
+      <option value="بلخ">بلخ</option>
+      <option value="بامیان">بامیان</option>
+      <option value="دایکندی">دایکندی</option>
+      <option value="فراه">فراه</option>
+      <option value="فاریاب">فاریاب</option>
+      <option value="غزنی">غزنی</option>
+      <option value="غور">غور</option>
+      <option value="هلمند">هلمند</option>
+      <option value="هرات" selected>هرات</option>
+      <option value="جوزجان">جوزجان</option>
+      <option value="کابل">کابل</option>
+      <option value="قندهار">قندهار</option>
+      <option value="کاپیسا">کاپیسا</option>
+      <option value="خوست">خوست</option>
+      <option value="کنر">کنر</option>
+      <option value="کندز">کندز</option>
+      <option value="لغمان">لغمان</option>
+      <option value="لوگر">لوگر</option>
+      <option value="ننگرهار">ننگرهار</option>
+      <option value="نیمروز">نیمروز</option>
+      <option value="نورستان">نورستان</option>
+      <option value="ارزگان">ارزگان</option>
+      <option value="پکتیا">پکتیا</option>
+      <option value="پکتیکا">پکتیکا</option>
+      <option value="پنجشیر">پنجشیر</option>
+      <option value="پروان">پروان</option>
+      <option value="سمنگان">سمنگان</option>
+      <option value="سرپل">سرپل</option>
+      <option value="تخار">تخار</option>
+      <option value="میدان وردک">میدان وردک</option>
+      <option value="زابل">زابل</option>
+    </select>
+    <select id="catInput">
+      <option value="موبایل">موبایل</option>
+      <option value="موتر">موتر</option>
+      <option value="خانه">خانه</option>
+      <option value="لوازم خانگی">لوازم خانگی</option>
+    </select>
+    <button class="btn-primary" onclick="addAd()">انتشار آگهی</button>
+  </div>
+
+  <div class="categories">
+    <div class="cat active" onclick="setCat('همه', this)">همه</div>
+    <div class="cat" onclick="setCat('علاقه‌مندی‌ها', this)">❤️ علاقه‌مندی‌ها</div>
+    <div class="cat" onclick="setCat('موبایل', this)">موبایل</div>
+    <div class="cat" onclick="setCat('موتر', this)">موتر</div>
+    <div class="cat" onclick="setCat('خانه', this)">خانه</div>
+    <div class="cat" onclick="setCat('لوازم خانگی', this)">لوازم خانگی</div>
+  </div>
+
+  <div class="ads" id="adsList"></div>
+
+  <script>
+    const DB_URL = 'https://bazarak-f8b96-default-rtdb.firebaseio.com/ads';
+
+    const defaultAds = [
+      { id: '1', title: 'گوشی سامسونگ A54 در حد نو', price: 18500, area: 'هرات', cat: 'موبایل' },
+      { id: '2', title: 'تویوتا کرولا مدل 2005 تمیز', price: 320000, area: 'کابل', cat: 'موتر' },
+      { id: '3', title: 'یخچال فریزر سالم و کم‌کارکرد', price: 24000, area: 'بلخ', cat: 'لوازم خانگی' }
+    ];
+
+    let ads = JSON.parse(localStorage.getItem('bazarak_ads')) || defaultAds;
+    let favIds = JSON.parse(localStorage.getItem('bazarak_favs')) || [];
+    let currentCat = 'همه';
+
+    function setStatus(text) {
+      document.getElementById('syncStatus').textContent = text;
+    }
+
+    function saveLocal() {
+      localStorage.setItem('bazarak_ads', JSON.stringify(ads));
+      localStorage.setItem('bazarak_favs', JSON.stringify(favIds));
+    }
+
+    function toggleForm() {
+      document.getElementById('adForm').classList.toggle('open');
+    }
+    function setCat(cat, el) {
+      currentCat = cat;
+      document.querySelectorAll('.cat').forEach(c => c.classList.remove('active'));
+      el.classList.add('active');
+      renderAds();
+    }
+
+    async function loadFromCloud() {
+      try {
+        const res = await fetch(DB_URL + '.json');
+        if (!res.ok) throw new Error('network');
+        const data = await res.json();
+
+        if (data && typeof data === 'object') {
+          ads = Object.keys(data).map(function(key) {
+            return {
+              id: key,
+              title: data[key].title || '',
+              price: Number(data[key].price) || 0,
+              area: data[key].area || 'هرات',
+              cat: data[key].cat || 'موبایل'
+            };
+          }).reverse();
+          saveLocal();
+          setStatus('متصل به Firebase (همگام‌سازی شد)');
+        } else {
+          setStatus('متصل به Firebase (بدون آگهی ابری)');
+        }
+      } catch (e) {
+        setStatus('حالت آفلاین (نمایش از حافظه گوشی/لپ‌تاپ)');
+      }
+      renderAds();
+    }
+
+    async function addAd() {
+      const title = document.getElementById('titleInput').value.trim();
+      const price = Number(document.getElementById('priceInput').value);
+      const area = document.getElementById('areaInput').value;
+      const cat = document.getElementById('catInput').value;
+
+      if (!title || !price) return alert('عنوان و قیمت را وارد کن.');
+
+      const newAd = { title: title, price: price, area: area, cat: cat };
+      const localId = String(Date.now());
+
+      ads.unshift({ id: localId, title: title, price: price, area: area, cat: cat });
+      saveLocal();
+
+      document.getElementById('titleInput').value = '';
+      document.getElementById('priceInput').value = '';
+      toggleForm();
+      renderAds();
+
+      try {
+        const res = await fetch(DB_URL + '.json', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newAd)
+        });
+        if (res.ok) {
+          setStatus('آگهی در Firebase ثبت شد');
+          await loadFromCloud();
+        }
+      } catch (e) {
+        setStatus('آگهی فعلاً آفلاین ذخیره شد');
+      }
+    }
+
+    function toggleFav(id) {
+      const strId = String(id);
+      const idx = favIds.indexOf(strId);
+      if (idx === -1) favIds.push(strId);
+      else favIds.splice(idx, 1);
+      saveLocal();
+      renderAds();
+    }
+
+    async function deleteAd(id) {
+      const strId = String(id);
+      ads = ads.filter(function(ad) { return String(ad.id) !== strId; });
+      favIds = favIds.filter(function(fid) { return fid !== strId; });
+      saveLocal();
+      renderAds();
+
+      try {
+        await fetch(DB_URL + '/' + encodeURIComponent(strId) + '.json', { method: 'DELETE' });
+        setStatus('آگهی از Firebase حذف شد');
+      } catch (e) {
+        setStatus('حذف آفلاین انجام شد');
+      }
+    }
+
+    function renderAds() {
+      const city = document.getElementById('city').value;
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const list = document.getElementById('adsList');
+      list.innerHTML = '';
+
+      let shown = 0;
+
+      ads.forEach(function(ad) {
+        const isFav = favIds.indexOf(String(ad.id)) !== -1;
+        const matchCat = (currentCat === 'همه') ||
+                         (currentCat === 'علاقه‌مندی‌ها' && isFav) ||
+                         (ad.cat === currentCat);
+        const matchCity = (city === 'همه' || ad.area === city);
+        const matchQ = ad.title.toLowerCase().includes(q) || ad.area.toLowerCase().includes(q);
+
+        if (matchCat && matchCity && matchQ) {
+          shown++;
+          const div = document.createElement('div');
+          div.className = 'card';
+          const favClass = isFav ? 'btn-fav saved' : 'btn-fav';
+          const favText = isFav ? '❤️ ذخیره شده' : '🤍 علاقه‌مندی';
+
+          div.innerHTML =
+            '<h3>' + ad.title + '</h3>' +
+            '<div class="price">' + Number(ad.price).toLocaleString('en-US') + ' افغانی (AFN)</div>' +
+            '<div class="meta">' + ad.area + ' • ' + ad.cat + '</div>' +
+            '<div class="card-actions">' +
+              '<button class="' + favClass + '" onclick="toggleFav(\'' + ad.id + '\')">' + favText + '</button>' +
+              '<button class="btn-del" onclick="deleteAd(\'' + ad.id + '\')">حذف</button>' +
+            '</div>';
+          list.appendChild(div);
+        }
+      });
+
+      if (shown === 0) {
+        list.innerHTML = '<div class="card">آگهی‌ای با این مشخصات پیدا نشد.</div>';
+      }
+    }
+
+    renderAds();
+    loadFromCloud();
+  </script>
+
+</body>
+</html>
