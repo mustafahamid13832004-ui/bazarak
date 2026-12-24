@@ -19,6 +19,7 @@
     .cat.active { background: #009688; color: #fff; border-color: #009688; }
     .ads { padding: 0 12px; display: flex; flex-direction: column; gap: 12px; }
     .card { background: #fff; border-radius: 10px; padding: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+    .card img { width: 100%; height: 200px; object-fit: cover; border-radius: 8px; margin-bottom: 8px; background: #eceff1; }
     .card h3 { font-size: 16px; margin-bottom: 6px; }
     .price { color: #00796b; font-weight: bold; font-size: 15px; margin-bottom: 4px; }
     .meta { font-size: 12px; color: #666; margin-bottom: 8px; }
@@ -30,6 +31,10 @@
     .btn-toggle { background: #ff9800; color: #fff; border: none; font-weight: bold; cursor: pointer; margin: 0 12px 10px; width: calc(100% - 24px); }
     .form-box { display: none; margin: 0 12px 12px; border-radius: 10px; }
     .form-box.open { display: flex; }
+    .preview-box { display: none; position: relative; }
+    .preview-box.open { display: block; }
+    .preview-box img { width: 100%; max-height: 200px; object-fit: cover; border-radius: 8px; border: 1px solid #ddd; }
+    .hint { font-size: 12px; color: #666; }
   </style>
 </head>
 <body>
@@ -87,6 +92,11 @@
   <div class="form-box" id="adForm">
     <input type="text" id="titleInput" placeholder="عنوان کالا (مثلاً: آیفون ۱۳ تمیز)">
     <input type="number" id="priceInput" placeholder="قیمت به افغانی (AFN)">
+    <input type="file" id="photoInput" accept="image/*" onchange="handlePhoto(event)">
+    <div class="hint" id="photoHint">عکس اختیاری است (خودکار سبک می‌شود)</div>
+    <div class="preview-box" id="previewBox">
+      <img id="previewImg" alt="پیش‌نمایش عکس">
+    </div>
     <select id="areaInput">
       <option value="بدخشان">بدخشان</option>
       <option value="بادغیس">بادغیس</option>
@@ -145,34 +155,69 @@
 
   <script>
     const DB_URL = 'https://bazarak-f8b96-default-rtdb.firebaseio.com/ads';
-
-    const defaultAds = [
-      { id: '1', title: 'گوشی سامسونگ A54 در حد نو', price: 18500, area: 'هرات', cat: 'موبایل' },
-      { id: '2', title: 'تویوتا کرولا مدل 2005 تمیز', price: 320000, area: 'کابل', cat: 'موتر' },
-      { id: '3', title: 'یخچال فریزر سالم و کم‌کارکرد', price: 24000, area: 'بلخ', cat: 'لوازم خانگی' }
+const defaultAds = [
+      { id: '1', title: 'گوشی سامسونگ A54 در حد نو', price: 18500, area: 'هرات', cat: 'موبایل', image: '' },
+      { id: '2', title: 'تویوتا کرولا مدل 2005 تمیز', price: 320000, area: 'کابل', cat: 'موتر', image: '' },
+      { id: '3', title: 'یخچال فریزر سالم و کم‌کارکرد', price: 24000, area: 'بلخ', cat: 'لوازم خانگی', image: '' }
     ];
 
     let ads = JSON.parse(localStorage.getItem('bazarak_ads')) || defaultAds;
     let favIds = JSON.parse(localStorage.getItem('bazarak_favs')) || [];
     let currentCat = 'همه';
+    let currentImageData = '';
 
     function setStatus(text) {
       document.getElementById('syncStatus').textContent = text;
     }
 
     function saveLocal() {
-      localStorage.setItem('bazarak_ads', JSON.stringify(ads));
-      localStorage.setItem('bazarak_favs', JSON.stringify(favIds));
+      try {
+        localStorage.setItem('bazarak_ads', JSON.stringify(ads));
+        localStorage.setItem('bazarak_favs', JSON.stringify(favIds));
+      } catch (e) {
+        // اگر حافظه محلی پر شد، بدون خطا ادامه بده
+      }
     }
 
     function toggleForm() {
       document.getElementById('adForm').classList.toggle('open');
     }
+
     function setCat(cat, el) {
       currentCat = cat;
       document.querySelectorAll('.cat').forEach(c => c.classList.remove('active'));
       el.classList.add('active');
       renderAds();
+    }
+
+    function handlePhoto(event) {
+      const file = event.target.files[0];
+      if (!file) {
+        currentImageData = '';
+        document.getElementById('previewBox').classList.remove('open');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const maxW = 700;
+          const scale = img.width > maxW ? (maxW / img.width) : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          currentImageData = canvas.toDataURL('image/jpeg', 0.65);
+          document.getElementById('previewImg').src = currentImageData;
+          document.getElementById('previewBox').classList.add('open');
+          document.getElementById('photoHint').textContent = 'عکس آماده شد و فشرده شد';
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
     }
 
     async function loadFromCloud() {
@@ -188,7 +233,8 @@
               title: data[key].title || '',
               price: Number(data[key].price) || 0,
               area: data[key].area || 'هرات',
-              cat: data[key].cat || 'موبایل'
+              cat: data[key].cat || 'موبایل',
+              image: data[key].image || ''
             };
           }).reverse();
           saveLocal();
@@ -210,14 +256,18 @@
 
       if (!title || !price) return alert('عنوان و قیمت را وارد کن.');
 
-      const newAd = { title: title, price: price, area: area, cat: cat };
+      const newAd = { title: title, price: price, area: area, cat: cat, image: currentImageData };
       const localId = String(Date.now());
 
-      ads.unshift({ id: localId, title: title, price: price, area: area, cat: cat });
+      ads.unshift({ id: localId, title: title, price: price, area: area, cat: cat, image: currentImageData });
       saveLocal();
 
       document.getElementById('titleInput').value = '';
       document.getElementById('priceInput').value = '';
+      document.getElementById('photoInput').value = '';
+      document.getElementById('previewBox').classList.remove('open');
+      document.getElementById('photoHint').textContent = 'عکس اختیاری است (خودکار سبک می‌شود)';
+      currentImageData = '';
       toggleForm();
       renderAds();
 
@@ -228,7 +278,7 @@
           body: JSON.stringify(newAd)
         });
         if (res.ok) {
-          setStatus('آگهی در Firebase ثبت شد');
+          setStatus('آگهی همراه با عکس در Firebase ثبت شد');
           await loadFromCloud();
         }
       } catch (e) {
@@ -282,8 +332,10 @@
           div.className = 'card';
           const favClass = isFav ? 'btn-fav saved' : 'btn-fav';
           const favText = isFav ? '❤️ ذخیره شده' : '🤍 علاقه‌مندی';
+          const imgHtml = ad.image ? '<img src="' + ad.image + '" alt="' + ad.title + '">' : '';
 
           div.innerHTML =
+            imgHtml +
             '<h3>' + ad.title + '</h3>' +
             '<div class="price">' + Number(ad.price).toLocaleString('en-US') + ' افغانی (AFN)</div>' +
             '<div class="meta">' + ad.area + ' • ' + ad.cat + '</div>' +
